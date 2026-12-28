@@ -27,26 +27,6 @@ Useful flags & environment variables:
 - `--no-modify-path` (or `NO_MODIFY_PATH=1`) — skip updating shell profile files.
 - `RYD_INSTALL` — custom installation root (default: `$HOME/.ryd`).
 
-## Manual Install (Offline Container Bundle)
-
-```sh
-(
-  set -eu
-  version="<release-tag>" # e.g. v0.2.0
-  arch="amd64"            # or arm64
-  base="https://github.com/heimsbru/ryd-releases/releases/download/$version"
-  cli="rydctl-linux-$arch"
-  bundle="ryd-$version-linux-$arch-container-offline.tar.gz"
-
-  for file in "$cli" "$bundle" SHA256SUMS; do
-    curl --fail --location "$base/$file" --output "$file"
-  done
-  sha256sum --check --ignore-missing SHA256SUMS
-  chmod +x "$cli"
-  sudo "./$cli" install --run-mode=container --offline-install="./$bundle"
-)
-```
-
 ## Container Image
 
 ```sh
