@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Draft SDK release tag to publish (e.g. sdk-v0.1.0)"
+        description: "Release tag to publish SDKs for (e.g. v0.2.1)"
         required: true
         type: string
 
@@ -82,7 +82,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          version="${SDK_TAG#sdk-v}"
+          version="${SDK_TAG#v}"
           published_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           assets_json="$(awk '{print $2}' sdk-dist/SHA256SUMS-sdk | sed 's#^\./##' | jq -R . | jq -s .)"
           manifest="manifests/sdks.json"
@@ -116,23 +116,14 @@ jobs:
             git commit -m "chore(sdks): record ${SDK_TAG}"
             git push "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git" HEAD:main
           fi
-      - name: Finalize and publish SDK GitHub Release
+      - name: Clean up staged Maven archive & publish draft release if needed
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          version="${SDK_TAG#sdk-v}"
           gh release delete-asset "$SDK_TAG" _stage-maven-repo.tar.gz --repo "$GH_REPO" -y || true
-          notes="$(mktemp)"
-          cat > "$notes" <<EOF
-          ## ryd Polyglot SDKs ${version}
-
-          Includes prebuilt JVM/Kotlin (\`.jar\`), Ruby (\`.gem\`), and .NET (\`.nupkg\`) SDK packages for \`linux-x86_64\`, \`linux-aarch64\`, and \`macos-aarch64\`.
-
-          ### Verification
-          \`\`\`sh
-          sha256sum --check --ignore-missing SHA256SUMS-sdk
-          \`\`\`
-          EOF
-          gh release edit "$SDK_TAG" --repo "$GH_REPO" --target main --draft=false --title "$SDK_TAG" --notes-file "$notes"
+          is_draft="$(gh release view "$SDK_TAG" --repo "$GH_REPO" --json isDraft --jq '.isDraft')"
+          if [ "$is_draft" = "true" ]; then
+            gh release edit "$SDK_TAG" --repo "$GH_REPO" --target main --draft=false --title "$SDK_TAG"
+          fi
