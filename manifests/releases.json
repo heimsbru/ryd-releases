@@ -2,6 +2,46 @@
   "schemaVersion": 1,
   "repository": "heimsbru/ryd-releases",
   "containerRegistry": "ghcr.io/heimsbru/ryd-releases",
-  "latest": null,
-  "releases": []
+  "latest": "v0.2.1",
+  "releases": [
+    {
+      "tag": "v0.2.1",
+      "publishedAt": "2026-12-28T05:04:29Z",
+      "releaseUrl": "https://github.com/heimsbru/ryd-releases/releases/tag/v0.2.1",
+      "checksumsUrl": "https://github.com/heimsbru/ryd-releases/releases/download/v0.2.1/SHA256SUMS",
+      "containerImage": "ghcr.io/heimsbru/ryd-releases:v0.2.1",
+      "assets": [
+        "ryd-v0.2.1-linux-arm64-addon-portainer-agent-offline.tar.gz",
+        "ryd-v0.2.1-linux-amd64-host-offline.tar.gz-sizes.json",
+        "ryd-v0.2.1-linux-arm64-addon-portainer-agent-offline.tar.gz-sizes.json",
+        "ryd-v0.2.1-linux-amd64-container-offline.tar.gz",
+        "ryd-v0.2.1-linux-arm64-addon-d2k-offline.tar.gz",
+        "ryd-v0.2.1-linux-amd64-addon-d2k-offline.tar.gz-sizes.json",
+        "ryd-v0.2.1-linux-arm64-host-offline.tar.gz-sizes.json",
+        "ryd-v0.2.1-linux-amd64-container-offline.tar.gz-sizes.json",
+        "ryd-v0.2.1-linux-amd64-addon-portainer-agent-offline.tar.gz-sizes.json",
+        "rydctl-linux-aarch64",
+        "rydctl-linux-arm64",
+        "ryd-v0.2.1-linux-arm64-container-offline.tar.gz-sizes.json",
+        "rydctl-linux-amd64",
+        "rydctl-linux-x86_64",
+        "ryd-v0.2.1-linux-arm64-container-offline.tar.gz",
+        "ryd-v0.2.1-linux-amd64-provenance.json",
+        "ryd-v0.2.1-linux-amd64-addon-d2k-offline.tar.gz",
+        "ryd-v0.2.1-linux-arm64-addon-d2k-offline.tar.gz-sizes.json",
+        "ryd-linux-aarch64",
+        "ryd-linux-arm64",
+        "ryd-v0.2.1-linux-amd64-addon-portainer-agent-offline.tar.gz",
+        "ryd-v0.2.1-linux-amd64-host-offline.tar.gz",
+        "ryd-v0.2.1-linux-arm64-host-offline.tar.gz",
+        "ryd-v0.2.1-linux-amd64-portainer-agent-job.json",
+        "ryd-v0.2.1-linux-arm64-portainer-agent-job.json",
+        "ryd-v0.2.1-linux-arm64-provenance.json",
+        "ryd-linux-amd64",
+        "ryd-linux-x86_64",
+        "ryd-v0.2.1-linux-amd64-d2k-job.json",
+        "ryd-v0.2.1-linux-arm64-d2k-job.json"
+      ]
+    }
+  ]
 }
