@@ -8,12 +8,31 @@ This repository hosts:
 - **Polyglot SDKs** for Node.js/TypeScript, JVM/Kotlin, Ruby, and .NET via package registries and [GitHub Releases](https://github.com/heimsbru/ryd-releases/releases).
 - **Machine-readable release indexes** in [`manifests/releases.json`](manifests/releases.json) and [`manifests/sdks.json`](manifests/sdks.json).
 
-## Quick Install (Linux Container Mode)
+## Quick Install
+
+Install the latest `ryd` and `rydctl` binaries (with SHA256 verification and an interactive `Y/N` prompt for the ryd VM):
+
+```sh
+curl -fsSL https://install.ryd.dev/install.sh | bash
+```
+
+Install a specific version:
+
+```sh
+curl -fsSL https://install.ryd.dev/install.sh | bash -s -- v0.2.0
+```
+
+Useful flags & environment variables:
+- `--with-vm` / `--no-vm` (or `RYD_WITH_VM=1|0`) — include or skip VM setup without prompting.
+- `--no-modify-path` (or `NO_MODIFY_PATH=1`) — skip updating shell profile files.
+- `RYD_INSTALL` — custom installation root (default: `$HOME/.ryd`).
+
+## Manual Install (Offline Container Bundle)
 
 ```sh
 (
   set -eu
-  version="<release-tag>" # e.g. v0.1.9
+  version="<release-tag>" # e.g. v0.2.0
   arch="amd64"            # or arm64
   base="https://github.com/heimsbru/ryd-releases/releases/download/$version"
   cli="rydctl-linux-$arch"
