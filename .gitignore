@@ -1,0 +1,13 @@
+# Keep large release binaries and SDK archives out of git history;
+# publish them to GitHub Releases, GHCR, and package registries instead.
+*.tar.gz
+*.tgz
+*.tar
+*.zip
+*.zst
+*.jar
+*.gem
+*.nupkg
+*.so
+*.dylib
+.DS_Store
