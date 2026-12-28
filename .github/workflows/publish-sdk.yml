@@ -1,0 +1,138 @@
+name: Publish SDKs
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Draft SDK release tag to publish (e.g. sdk-v0.1.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  publish:
+    name: Publish Maven, RubyGems, NuGet & SDK Release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      SDK_TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '8.0.x'
+      - name: Download staged SDK packages from draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p sdk-dist maven-stage
+          gh release download "$SDK_TAG" -D sdk-dist --clobber
+          if [ -f sdk-dist/_stage-maven-repo.tar.gz ]; then
+            tar -xzf sdk-dist/_stage-maven-repo.tar.gz -C maven-stage
+          fi
+      - name: Publish Maven artifacts to GitHub Packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          if [ -d maven-stage ]; then
+            find maven-stage -type f \( -name '*.pom' -o -name '*.module' -o -name '*.jar' \) | sort | while IFS= read -r file; do
+              rel_path="${file#maven-stage/}"
+              echo "Uploading Maven artifact: ${rel_path}"
+              curl --fail --silent --show-error \
+                -u "${ACTOR}:${GH_TOKEN}" \
+                -T "$file" \
+                "https://maven.pkg.github.com/${GH_REPO}/${rel_path}"
+            done
+          fi
+      - name: Publish RubyGems to GitHub Packages
+        env:
+          GEM_HOST_API_KEY: "Bearer ${{ github.token }}"
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          for gem_file in sdk-dist/*.gem; do
+            gem push --host https://rubygems.pkg.github.com/heimsbru "$gem_file"
+          done
+      - name: Publish NuGet packages to GitHub Packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          nupkgs=(sdk-dist/*.nupkg)
+          if [ "${#nupkgs[@]}" -gt 0 ]; then
+            dotnet nuget push "sdk-dist/*.nupkg" \
+              --source "https://nuget.pkg.github.com/heimsbru/index.json" \
+              --api-key "$GH_TOKEN" \
+              --skip-duplicate
+          fi
+      - name: Update SDK manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          version="${SDK_TAG#sdk-v}"
+          published_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          assets_json="$(awk '{print $2}' sdk-dist/SHA256SUMS-sdk | sed 's#^\./##' | jq -R . | jq -s .)"
+          manifest="manifests/sdks.json"
+          tmp="$(mktemp)"
+          jq \
+            --arg tag "$SDK_TAG" \
+            --arg version "$version" \
+            --arg publishedAt "$published_at" \
+            --arg releaseUrl "https://github.com/${GH_REPO}/releases/tag/${SDK_TAG}" \
+            --arg checksumsUrl "https://github.com/${GH_REPO}/releases/download/${SDK_TAG}/SHA256SUMS-sdk" \
+            --argjson assets "$assets_json" \
+            '
+            .latest = (if ($version | contains("-")) then (.latest // $version) else $version end)
+            | .releases = (
+                [ {
+                    tag: $tag,
+                    version: $version,
+                    publishedAt: $publishedAt,
+                    releaseUrl: $releaseUrl,
+                    checksumsUrl: $checksumsUrl,
+                    assets: $assets
+                  } ]
+                + (.releases | map(select(.tag != $tag)))
+              )
+            ' "$manifest" > "$tmp"
+          mv "$tmp" "$manifest"
+          git config user.name "ryd-release-bot"
+          git config user.email "releases@heimsbru.io"
+          git add manifests/sdks.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(sdks): record ${SDK_TAG}"
+            git push "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git" HEAD:main
+          fi
+      - name: Finalize and publish SDK GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          version="${SDK_TAG#sdk-v}"
+          gh release delete-asset "$SDK_TAG" _stage-maven-repo.tar.gz --repo "$GH_REPO" -y || true
+          notes="$(mktemp)"
+          cat > "$notes" <<EOF
+          ## ryd Polyglot SDKs ${version}
+
+          Includes prebuilt JVM/Kotlin (\`.jar\`), Ruby (\`.gem\`), and .NET (\`.nupkg\`) SDK packages for \`linux-x86_64\`, \`linux-aarch64\`, and \`macos-aarch64\`.
+
+          ### Verification
+          \`\`\`sh
+          sha256sum --check --ignore-missing SHA256SUMS-sdk
+          \`\`\`
+          EOF
+          gh release edit "$SDK_TAG" --repo "$GH_REPO" --target main --draft=false --title "$SDK_TAG" --notes-file "$notes"

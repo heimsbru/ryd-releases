@@ -1,0 +1,138 @@
+name: Publish Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Draft release tag to publish (e.g. v0.1.9)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  publish:
+    name: Publish release artifacts & GHCR image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      RELEASE_TAG: ${{ inputs.tag }}
+      PUBLIC_GHCR_IMAGE: ghcr.io/heimsbru/ryd-releases
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download staged checksums and GHCR images from draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p release ghcr-images
+          gh release download "$RELEASE_TAG" \
+            -p 'SHA256SUMS-*' \
+            -p '_stage-ghcr-ryd-*.tar.gz' \
+            -D release --clobber
+          for arch in amd64 arm64; do
+            gzip -d -c "release/_stage-ghcr-ryd-${arch}.tar.gz" > "ghcr-images/ryd-${arch}.tar"
+            rm -f "release/_stage-ghcr-ryd-${arch}.tar.gz"
+          done
+      - name: Combine checksums
+        run: |
+          set -euo pipefail
+          cat release/SHA256SUMS-* | sort > release/SHA256SUMS
+          rm -f release/SHA256SUMS-*
+      - name: Publish multi-arch container image to GHCR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          crane_dir="$RUNNER_TEMP/crane"
+          mkdir -p "$crane_dir"
+          curl --fail --location --proto '=https' --tlsv1.2 \
+            https://github.com/google/go-containerregistry/releases/download/v0.21.5/go-containerregistry_Linux_x86_64.tar.gz \
+            --output "$crane_dir/crane.tar.gz"
+          printf '%s  %s\n' 9f823ae5ee25803161110f957b5fd4538f714d40cdf25dacb4914fefafd246bf \
+            "$crane_dir/crane.tar.gz" | sha256sum --check --strict
+          tar -xzf "$crane_dir/crane.tar.gz" -C "$crane_dir" crane
+          crane="$crane_dir/crane"
+          image="${PUBLIC_GHCR_IMAGE}"
+          printf '%s\n' "$GH_TOKEN" | "$crane" auth login ghcr.io -u "$ACTOR" --password-stdin
+          for arch in amd64 arm64; do
+            "$crane" push "ghcr-images/ryd-$arch.tar" "$image:$RELEASE_TAG-$arch"
+          done
+          "$crane" index append \
+            -m "$image:$RELEASE_TAG-amd64" \
+            -m "$image:$RELEASE_TAG-arm64" \
+            -t "$image:$RELEASE_TAG"
+          case "$RELEASE_TAG" in
+            *-*) ;;
+            *) "$crane" tag "$image:$RELEASE_TAG" latest ;;
+          esac
+      - name: Update release manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          published_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          assets_json="$(awk '{print $2}' release/SHA256SUMS | sed 's#^\./##' | jq -R . | jq -s .)"
+          manifest="manifests/releases.json"
+          tmp="$(mktemp)"
+          jq \
+            --arg tag "$RELEASE_TAG" \
+            --arg publishedAt "$published_at" \
+            --arg releaseUrl "https://github.com/${GH_REPO}/releases/tag/${RELEASE_TAG}" \
+            --arg checksumsUrl "https://github.com/${GH_REPO}/releases/download/${RELEASE_TAG}/SHA256SUMS" \
+            --arg containerImage "${PUBLIC_GHCR_IMAGE}:${RELEASE_TAG}" \
+            --argjson assets "$assets_json" \
+            '
+            .latest = (if ($tag | contains("-")) then (.latest // $tag) else $tag end)
+            | .releases = (
+                [ {
+                    tag: $tag,
+                    publishedAt: $publishedAt,
+                    releaseUrl: $releaseUrl,
+                    checksumsUrl: $checksumsUrl,
+                    containerImage: $containerImage,
+                    assets: $assets
+                  } ]
+                + (.releases | map(select(.tag != $tag)))
+              )
+            ' "$manifest" > "$tmp"
+          mv "$tmp" "$manifest"
+          git config user.name "ryd-release-bot"
+          git config user.email "releases@heimsbru.io"
+          git add manifests/releases.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(releases): record ${RELEASE_TAG}"
+            git push "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git" HEAD:main
+          fi
+      - name: Finalize and publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh release upload "$RELEASE_TAG" release/SHA256SUMS --repo "$GH_REPO" --clobber
+          gh release delete-asset "$RELEASE_TAG" SHA256SUMS-x86_64 --repo "$GH_REPO" -y || true
+          gh release delete-asset "$RELEASE_TAG" SHA256SUMS-aarch64 --repo "$GH_REPO" -y || true
+          gh release delete-asset "$RELEASE_TAG" _stage-ghcr-ryd-amd64.tar.gz --repo "$GH_REPO" -y || true
+          gh release delete-asset "$RELEASE_TAG" _stage-ghcr-ryd-arm64.tar.gz --repo "$GH_REPO" -y || true
+          notes="$(mktemp)"
+          cat > "$notes" <<EOF
+          ## ryd ${RELEASE_TAG}
+
+          ### Container Image
+          - \`${PUBLIC_GHCR_IMAGE}:${RELEASE_TAG}\`
+
+          ### Verification
+          Download \`SHA256SUMS\` alongside your chosen binaries or offline bundles and verify with:
+          \`\`\`sh
+          sha256sum --check --ignore-missing SHA256SUMS
+          \`\`\`
+          EOF
+          gh release edit "$RELEASE_TAG" --repo "$GH_REPO" --target main --draft=false --title "$RELEASE_TAG" --notes-file "$notes"
