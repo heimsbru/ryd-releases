@@ -1,6 +1,6 @@
 # ryd Releases & SDKs
 
-Public distribution repository for **ryd** — a single-node Kubernetes distribution.
+Public distribution repository for **ryd** — a Kubernetes runtime for single-host deployments and multi-node clusters, written in Rust.
 
 This repository hosts:
 - **Downloadable binaries & offline bundles** on [GitHub Releases](https://github.com/heimsbru/ryd-releases/releases) (`ryd`, `rydctl`, host & container offline bundles, add-on packs, and `SHA256SUMS`).
