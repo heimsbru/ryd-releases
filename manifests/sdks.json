@@ -1,6 +1,28 @@
 {
   "schemaVersion": 1,
   "repository": "heimsbru/ryd-releases",
-  "latest": null,
-  "releases": []
+  "latest": "0.2.1",
+  "releases": [
+    {
+      "tag": "v0.2.1",
+      "version": "0.2.1",
+      "publishedAt": "2026-12-31T12:21:19Z",
+      "releaseUrl": "https://github.com/heimsbru/ryd-releases/releases/tag/v0.2.1",
+      "checksumsUrl": "https://github.com/heimsbru/ryd-releases/releases/download/v0.2.1/SHA256SUMS-sdk",
+      "assets": [
+        "Ryd.Sdk.runtime.osx-arm64.0.2.1.nupkg",
+        "Ryd.Sdk.runtime.linux-arm64.0.2.1.nupkg",
+        "ryd-sdk-0.2.1-linux-aarch64.jar",
+        "ryd-sdk-0.2.1.aarch64.linux-aarch64-linux.gem",
+        "ryd-sdk-0.2.1-linux-x86_64.jar",
+        "ryd-sdk-0.2.1.jar",
+        "ryd-sdk-0.2.1-sources.jar",
+        "Ryd.Sdk.0.2.1.nupkg",
+        "ryd-sdk-0.2.1.arm64.darwin-arm64-darwin.gem",
+        "ryd-sdk-0.2.1-macos-aarch64.jar",
+        "ryd-sdk-0.2.1.x86.64.linux-x86_64-linux.gem",
+        "Ryd.Sdk.runtime.linux-x64.0.2.1.nupkg"
+      ]
+    }
+  ]
 }
